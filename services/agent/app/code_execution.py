@@ -1,4 +1,4 @@
-"""Model-written Python runs in the separate adk-code-runner container, never in this process.
+"""Model-written Python runs in the separate code-runner container, never in this process.
 
 This container holds every credential, so there is deliberately no local fallback: if the runner
 is unreachable the run fails. Only the code, this turn's upload and this turn's tool results are sent.

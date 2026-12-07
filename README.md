@@ -46,7 +46,7 @@ Details: [docs/architecture.md](docs/architecture.md).
 Prerequisites:
 
 - Docker Engine 28 or newer and Docker Compose 2.24 or newer (Engine 28 is needed for the isolated code-runner network).
-- A reachable [Hindsight](https://hindsight.vectorize.io/) memory server (not part of this stack). The agent starts without it, but memory calls then report `unavailable`.
+- A reachable [Hindsight](https://hindsight.vectorize.io/) memory server (not part of this stack). Set `HINDSIGHT_API_URL` (required). If the server is unreachable the agent still starts, and memory calls report `unavailable`.
 - An API key for a model provider (the example config uses OpenRouter).
 - Optional: a [Brave Search API](https://brave.com/search/api/) key. Without it, web search returns nothing.
 
@@ -105,7 +105,7 @@ services/agent/               FastAPI + ADK agent
   skills/                     SKILL.md files loaded on demand
   tests/
 services/bridges/             Telegram and Slack bridges (one image, `python -m bridges <name>`)
-services/code-runner/         Offline Python sandbox (standard library only)
+services/code-runner/         Offline Python sandbox (pandas, numpy, matplotlib, PDF and Office libraries)
 ```
 
 ## Development

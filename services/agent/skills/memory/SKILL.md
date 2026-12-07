@@ -37,8 +37,6 @@ Remote failed/cancelled operations and an acknowledged operation that later
 disappears are terminal local `failed` receipts. Repeating the same request does
 not revive them, and the agent must not invent a fresh request ID to force a
 retry: a new ID creates a new document and can duplicate partially stored facts.
-An operator must inspect the upstream operation and choose a recovery; Hindsight
-v0.10.0 exposes `POST /v1/default/banks/{bank_id}/operations/{operation_id}/retry`
-for failed operations. Reopening the corresponding local failed receipt needs
-reviewed maintenance; this first release has no agent-facing recovery tool.
+An operator must inspect the upstream operation in Hindsight and choose a
+recovery. There is no agent-facing recovery tool.
 Do not claim that an upstream retry by itself updates a terminal local receipt.

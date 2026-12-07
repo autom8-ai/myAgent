@@ -36,7 +36,7 @@ flowchart TB
 | Component | Role |
 |---|---|
 | **agent** (`services/agent`) | The only component that holds credentials and talks to the model. FastAPI app, one ADK `Agent`, tools, skills, memory, receipts. One uvicorn worker. |
-| **code-runner** (`services/code-runner`, profile `code`) | Runs Python the model writes. Standard library only, no secrets, no network route. Only reachable from the agent. |
+| **code-runner** (`services/code-runner`, profile `code`) | Runs Python the model writes, with a fixed set of data libraries (pandas, numpy, matplotlib, PyMuPDF, openpyxl, python-docx, fpdf2 and a few more; see `services/code-runner/pyproject.toml`). No secrets, no network route. Only reachable from the agent. |
 | **bridges** (`services/bridges`, profiles `telegram`, `slack`) | One image, two adapters. They turn chat messages into `/chat` and `/chat/media` calls. They never see model, database or MCP secrets. |
 | **searxng** | Bundled meta-search backend, configured with the Brave API engine only. Reached at `http://searxng:8080`; no published port. |
 | **postgres** (profile `postgres`) | Optional bundled PostgreSQL 16. You can use any PostgreSQL instead through `ADK_DATABASE_URL`. |
@@ -126,7 +126,7 @@ flowchart TD
 ```
 
 - **Main model**: `ADK_MODEL`. It accepts the input types listed in `ADK_MODEL_INPUT_MODALITIES` (default `text`).
-- **Media fallback by modality**: if the turn needs a type the main model does not accept (for example an image while the main model is text only), the turn runs on `ADK_MEDIA_FALLBACK_MODEL`, provided its `ADK_MEDIA_FALLBACK_INPUT_MODALITIES` (default `text,image`) cover the need. A PDF counts as `image` because it is rendered to page images. CSV and XLSX count as `text`: only code reads them.
+- **Media fallback by modality**: if the turn needs a type the main model does not accept (for example an image while the main model is text only), the turn runs on `ADK_MEDIA_FALLBACK_MODEL`, provided its `ADK_MEDIA_FALLBACK_INPUT_MODALITIES` (default `text,image`) cover the need. A PDF counts as `image` because it is rendered to page images. CSV and XLSX count as `text`: only code reads them. With code execution on, every upload (image, PDF, CSV or XLSX) is also available to code as `input/upload.<ext>`.
 - **Fallback on failure**: with `ADK_FALLBACK_ON_FAILURE=true` (requires a fallback model), a turn that was routed to the main model and raised an error or timed out is retried once on the fallback. Tools that ran in the failed attempt may run again.
 - Both models share one session store, so the next text turn returns to the main model and still sees the fallback's answer.
 - The fallback model has its own `ADK_FALLBACK_MODEL_API_BASE` and `ADK_FALLBACK_MODEL_API_KEY`.
@@ -178,7 +178,7 @@ flowchart LR
 
 ### Attachments
 
-- **In:** `/chat/media` accepts one file per request. Images are JPEG, PNG or WebP; PDFs are rendered to JPEG pages (see below). CSV and XLSX are accepted only when code execution is enabled, and only code reads them (they appear to code as `input/upload.<ext>`).
+- **In:** `/chat/media` accepts one file per request. Images are JPEG, PNG or WebP; PDFs are rendered to JPEG pages (see below). CSV and XLSX are accepted only when code execution is enabled, and only code reads them. With code execution on, every accepted file, images and PDFs included, appears to code as `input/upload.<ext>`.
 - **Out:** document tools and code execution register files in the turn context. The response carries them as `attachments[]` with `name`, `mime_type` and `data_base64`. Replays return metadata only. `/trigger` turns cannot deliver files.
 
 ## `/chat/media`

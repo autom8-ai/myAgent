@@ -135,7 +135,7 @@ Create `bridges/<name>.py` with:
    1. checks `bridge.is_allowed(user_id)` first and ignores everyone else, before downloading anything;
    2. gets a session with `bridge.session_id(prefix, chat_id)` and builds a stable per-message `request_id` (the agent requires `[A-Za-z0-9_-]`, up to 100 characters; use the platform's message or update id);
    3. checks any file with `file_problem(mime, size)`, then calls `await bridge.handle(user_id, session, request_id, text, media)` (`Media(data, mime_type)` for a file; `default_caption(mime)` when there is no text);
-   4. sends `reply_chunks(reply.text, limit)` (pass a `unit` function if the platform counts differently), then uploads `decode_attachments(reply.attachments)`;
+   4. sends `reply_chunks(reply.text, limit)` (pass a `unit` function if the platform counts differently), then calls `deliver_attachments(reply.attachments, ...)`;
    5. maps the platform's "new conversation" command to `bridge.new_conversation(chat_id)`.
 3. Register it in `bridges/__main__.py`: import the module and add it to `ADAPTERS`.
 

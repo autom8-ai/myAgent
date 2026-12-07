@@ -209,15 +209,6 @@ curl -s -X POST localhost:18080/webhook \
   -d '{"message":"{\"today\":\"2026-01-01\"}","instructions":"Reply with one JSON object only.","tools":"read_only","ephemeral":true,"instructions_mode":"replace","integrations":["nextcloud","vikunja"]}'
 ```
 
-A one-shot, read-only call with its own prompt:
-
-```bash
-curl -s -X POST localhost:18080/webhook \
-  -H 'X-Webhook-Token: <ADK_TRIGGER_API_TOKEN>' \
-  -H 'Content-Type: application/json' \
-  -d '{"message":"{\"today\":\"2026-01-01\"}","request_id":"job-42","instructions":"Reply with one JSON object only.","tools":"read_only","ephemeral":true}'
-```
-
 ## `POST /trigger`
 
 Accepts a request, returns immediately, runs the turn in the background and sends the final answer as a push notification through the Pushover MCP (title `ADK`; on failure title `ADK error`). Requires `PUSHOVER_MCP_URL`. Intended for devices and automations that cannot wait.

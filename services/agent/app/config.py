@@ -104,7 +104,7 @@ class Settings(BaseSettings):
     # Optional file whose text is appended to the agent instruction (personal defaults, conventions).
     adk_instructions_file: str | None = None
 
-    # --- Code execution (runs only in the separate adk-code-runner container) -------------------------
+    # --- Code execution (runs only in the separate code-runner container) -------------------------
     adk_code_execution_enabled: bool = False
     adk_code_runner_url: str | None = None
     adk_code_timeout_seconds: int = Field(default=30, ge=1, le=60)

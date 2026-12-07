@@ -1,6 +1,6 @@
 ---
 name: code
-description: Run Python for calculations, charts, spreadsheet and CSV analysis, calendar maths, health trends, trip and budget comparisons, and PDF or image conversion.
+description: Run Python for calculations, charts, spreadsheet and CSV analysis, calendar maths, trends over time, trip and budget comparisons, and PDF or image conversion.
 ---
 
 Use code when the answer depends on arithmetic over more than a few numbers, on

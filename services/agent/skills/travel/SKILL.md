@@ -1,10 +1,10 @@
 ---
 name: travel
-description: Search flights, hotels and attractions through the trivago, Tripadvisor and Kiwi.com tools and report results truthfully.
+description: Search flights and hotels through the trivago, Tripadvisor and Kiwi.com tools and report results truthfully.
 ---
 
 Use the trivago_*, tripadvisor_* and kiwi_* tools (kiwi_search-flight is the flight search) only to search and look up
-flights, hotels and attractions. Ask for any missing destination, dates, number
+flights and hotels (Tripadvisor hotel details can include nearby points of interest). Ask for any missing destination, dates, number
 of travellers or children's ages before searching. Compare the sources when
 more than one is available and give prices with their source.
 Present prices in the user's currency from your instructions; if none is given, ask
