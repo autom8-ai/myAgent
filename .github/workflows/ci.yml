@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uvx ruff@0.17.6 check .
+      - run: uvx ruff@0.17.6 format --check .
+
+  test-agent:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: adk
+          POSTGRES_PASSWORD: adk
+          POSTGRES_DB: adk_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adk -d adk_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ADK_TEST_DATABASE_URL: postgresql+asyncpg://adk:adk@localhost:5432/adk_test
+    defaults:
+      run:
+        working-directory: services/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: services/agent/uv.lock
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+
+  test-bridges:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/bridges
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: services/bridges/uv.lock
+      - run: uv sync --frozen
+      - run: uv run pytest -q
+
+  test-code-runner:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/code-runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.13'
+          enable-cache: true
+          cache-dependency-glob: services/code-runner/uv.lock
+      - run: uv sync --frozen
+      - run: uv run pytest -q

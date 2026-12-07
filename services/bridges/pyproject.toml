@@ -1,0 +1,18 @@
+[project]
+name = "adk-bridges"
+version = "0.1.0"
+description = "Chat bridges (Telegram, Slack) to the private ADK agent /chat endpoint"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "httpx==0.28.1",
+  "slack-bolt>=1.21,<2",
+  "aiohttp>=3.9,<4",
+]
+
+[dependency-groups]
+dev = ["pytest==8.4.2", "pytest-asyncio==1.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"

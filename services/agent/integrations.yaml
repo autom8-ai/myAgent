@@ -1,0 +1,95 @@
+# MCP integrations the agent can use. Each one is enabled when its url_env variable is set.
+# Schema and the add-an-integration recipe: docs/extending.md. Loaded and checked at start-up.
+#
+#   name             MCP tool prefix the model sees (<name>_<tool>). Unique.
+#   url_env          Environment variable holding the MCP URL (http or https). Set means enabled.
+#   token_env        Optional. Environment variable holding the bearer token.
+#   allowed_tools    Explicit allowlist of the server's tool names. Nothing destructive.
+#   read_only_tools  Subset of allowed_tools that only read or search (what a "read_only" turn can use).
+#   skill            Optional. skills/<skill> to load when enabled; defaults to name.
+#   instruction      Optional. System-prompt text, used only when enabled. Lines are joined with a space (use
+#                    a `>-` block and a blank line to start a new line). {setting} placeholders (a Settings
+#                    field, e.g. vikunja_default_project) are filled in; a line whose placeholder is unset
+#                    is left out.
+#   fix_args         Optional. Name of a hook in app/integrations/hooks.py that repairs arguments.
+
+- name: nextcloud
+  url_env: NEXTCLOUD_MCP_URL
+  allowed_tools:
+    - nc_webdav_list_directory
+    - nc_webdav_read_file
+    - nc_webdav_write_file
+    - nc_webdav_create_directory
+    - nc_webdav_search_files
+    - nc_webdav_find_by_name
+    - nc_webdav_find_by_type
+    - nc_notes_create_note
+    - nc_notes_update_note
+    - nc_notes_append_content
+    - nc_notes_search_notes
+    - nc_notes_get_note
+    - nc_calendar_list_calendars
+    - nc_calendar_list_events
+    - nc_calendar_get_event
+    - nc_calendar_create_event
+    - nc_calendar_update_event
+    - nc_calendar_get_upcoming_events
+    - nc_calendar_find_availability
+  read_only_tools:
+    - nc_calendar_list_calendars
+    - nc_calendar_list_events
+    - nc_calendar_get_event
+    - nc_calendar_get_upcoming_events
+    - nc_notes_search_notes
+    - nc_notes_get_note
+  instruction: >-
+    Nextcloud: search or list before creating or updating notes, events or files, and never
+    delete. Defaults such as the folder or calendar come from your instructions when given.
+
+- name: vikunja
+  url_env: VIKUNJA_MCP_URL
+  token_env: VIKUNJA_MCP_TOKEN
+  allowed_tools:
+    - tasks_list
+    - tasks_read
+    - tasks_create
+    - tasks_update
+    - projects_list
+    - projects_read
+    - projects_create
+    - projects_update
+  read_only_tools: [tasks_list, tasks_read, projects_list, projects_read]
+  instruction: >-
+    Vikunja: search or list before creating or updating tasks, never delete tasks, and ask for a
+    missing project rather than guessing.
+
+    Default Vikunja project (use it when the user names no project): {vikunja_default_project}.
+  fix_args: localize_dates
+
+# Notifications only: no read-only tools, so read-only turns never see it.
+- name: pushover
+  url_env: PUSHOVER_MCP_URL
+  token_env: PUSHOVER_MCP_AUTH_TOKEN
+  allowed_tools: [send_notification]
+
+# Travel search servers share one skill. Every tool is a search, so each is also read-only.
+- name: trivago
+  url_env: TRIVAGO_MCP_URL
+  skill: travel
+  allowed_tools: &trivago_tools
+    - trivago-accommodation-radius-search
+    - trivago-accommodation-search
+    - trivago-destination-price-trends
+  read_only_tools: *trivago_tools
+
+- name: tripadvisor
+  url_env: TRIPADVISOR_MCP_URL
+  skill: travel
+  allowed_tools: &tripadvisor_tools [search_hotels, hotel_details, compare_hotels]
+  read_only_tools: *tripadvisor_tools
+
+- name: kiwi
+  url_env: KIWI_MCP_URL
+  skill: travel
+  allowed_tools: &kiwi_tools [search-flight]
+  read_only_tools: *kiwi_tools

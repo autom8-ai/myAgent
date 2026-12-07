@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- project ---
+.env
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local env files and your own config folders (only config/example is shared)
+.env.*
+!.env.example
+config/*
+!config/example/

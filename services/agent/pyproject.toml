@@ -1,0 +1,30 @@
+[project]
+name = "adk-agent"
+version = "0.1.0"
+description = "Self-hosted personal assistant built on Google ADK, PostgreSQL sessions and Hindsight memory"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+  "google-adk[db,mcp]==2.12.0",
+  "litellm==1.99.3",
+  "asyncpg==0.31.0",
+  "fastapi==0.141.1",
+  "httpx==0.28.1",
+  "pydantic-settings==2.16.0",
+  "fpdf2>=2.8",
+  "openpyxl>=3.1",
+  "pymupdf==1.28.2",
+  "python-docx>=1.1",
+  "python-multipart==0.0.32",
+  "pyyaml>=6.0.3",
+  "sqlalchemy[asyncio]==2.1.5",
+  "tzdata==2025.2",
+  "uvicorn==0.54.0",
+]
+
+[dependency-groups]
+dev = ["aiosqlite==0.21.0", "pytest==8.4.2", "pytest-asyncio==1.2.0"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,0 +1,207 @@
+# myAgent stack. No hosts, IPs or secrets here.
+# Values come from .env (secrets, host-specific URLs) and ADK_CONFIG_DIR (non-secret config; default config/example).
+# To customize, copy config/example, set ADK_CONFIG_DIR to your copy, and optionally add your own compose overlay via COMPOSE_FILE.
+# Compose >= 2.24 is required (long-form env_file and depends_on `required`).
+name: adk-assistant
+
+x-env-file: &env-file
+  - path: .env
+    required: false
+  - path: ${ADK_CONFIG_DIR:-./config/example}/assistant.env
+    required: false
+
+# Shared by the agent and the bridges. Nothing here needs a writable root filesystem: /tmp is the only tmpfs.
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,size=256m,mode=1777
+
+# Shared by the two bridges. Explicit env only: a bridge never sees the model, DB or MCP secrets.
+x-bridge: &bridge
+  <<: *hardening
+  build: ./services/bridges
+  image: adk-assistant-bridges
+  restart: unless-stopped
+  depends_on:
+    agent:
+      condition: service_healthy
+
+x-bridge-env: &bridge-env
+  ADK_URL: http://agent:8080
+  ADK_API_TOKEN: ${ADK_API_TOKEN:-}
+  # Longer than the agent's turn timeout (ADK_TURN_TIMEOUT_SECONDS, default 240), so the agent answers first.
+  ADK_REQUEST_TIMEOUT_SECONDS: ${ADK_REQUEST_TIMEOUT_SECONDS:-300}
+  BRIDGE_STATE_PATH: /data/state.json
+
+services:
+  agent:
+    <<: *hardening
+    build: ./services/agent
+    env_file: *env-file
+    environment:
+      SEARXNG_URL: ${SEARXNG_URL:-http://searxng:8080}
+      ADK_CODE_RUNNER_URL: ${ADK_CODE_RUNNER_URL:-http://code-runner:8080}
+      # Nested defaults are valid compose interpolation. Set ADK_DATABASE_URL in .env to use an external database.
+      ADK_DATABASE_URL: ${ADK_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER:-adk}:${POSTGRES_PASSWORD:-adk}@postgres:5432/${POSTGRES_DB:-adk}}
+    ports:
+      # Loopback by default. ADK_BIND=0.0.0.0 publishes the API on every host interface (LAN).
+      - "${ADK_BIND:-127.0.0.1}:${ADK_PORT:-18080}:8080"
+    volumes:
+      # Read-only. ADK_INSTRUCTIONS_FILE (set in assistant.env) points inside this mount.
+      - ${ADK_CONFIG_DIR:-./config/example}:/config:ro
+    networks:
+      default: {}
+      code: {}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      code-runner:
+        condition: service_healthy
+        required: false
+
+  postgres:
+    profiles: [postgres]
+    image: postgres:16.16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-adk}
+      POSTGRES_DB: ${POSTGRES_DB:-adk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adk}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # No published port: reachable only from other services on the default network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  code-runner:
+    profiles: [code]
+    build: ./services/code-runner
+    # Internal network only: no route out, no route to the host, no published port, no env.
+    networks: [code]
+    user: "10002:10002"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 2
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m,mode=1777
+      - /dev/shm:rw,noexec,nosuid,size=64m,mode=1777
+    # The server is PID 1 and ignores SIGTERM, so stop ends in SIGKILL after this.
+    # No `init: true`: the server must stay PID 1 so it adopts and kills whatever a run leaves behind.
+    stop_grace_period: 3s
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-I", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # One image, two bridges: `python -m bridges` takes the bridge name as its command.
+  telegram:
+    <<: *bridge
+    profiles: [telegram]
+    command: ["telegram"]
+    environment:
+      <<: *bridge-env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_USERS: ${TELEGRAM_ALLOWED_USERS:-}
+    volumes:
+      - telegram-data:/data
+
+  slack:
+    <<: *bridge
+    profiles: [slack]
+    command: ["slack"]
+    environment:
+      <<: *bridge-env
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:-}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_ALLOWED_USERS: ${SLACK_ALLOWED_USERS:-}
+    volumes:
+      - slack-data:/data
+
+  searxng:
+    # Pinned to a dated release (listed on Docker Hub). Bump deliberately; `latest` moves without notice.
+    image: docker.io/searxng/searxng:2026.12.3-44427d4a8
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+      SEARXNG_SECRET: ${SEARXNG_SECRET:?set SEARXNG_SECRET in .env (e.g. openssl rand -hex 32)}
+    configs:
+      - source: searxng_settings
+        target: /etc/searxng/settings.yml
+    volumes:
+      - searxng-cache:/var/cache/searxng
+    # No published port by default: the agent reaches it at http://searxng:8080.
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  telegram-data:
+  slack-data:
+  searxng-cache:
+
+networks:
+  # Internal: no default route, and gateway_mode_ipv4=isolated keeps the Docker host unreachable from it.
+  # Needs Docker Engine >= 28.
+  code:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+# SearXNG cannot read environment variables in settings.yml, so the settings are rendered here.
+# Only BRAVE_API_KEY is interpolated. This is the single copy of the SearXNG settings.
+configs:
+  searxng_settings:
+    content: |
+      use_default_settings:
+        engines:
+          keep_only:
+            - braveapi
+
+      general:
+        debug: false
+        instance_name: "SearXNG"
+
+      search:
+        default_lang: auto
+        safe_search: 0
+        autocomplete: ""
+        formats:
+          - html
+          - json
+
+      server:
+        limiter: false
+        image_proxy: true
+
+      engines:
+        - name: braveapi
+          engine: braveapi
+          api_key: "${BRAVE_API_KEY}"
+          inactive: false
+          disabled: false
+
+      outgoing:
+        request_timeout: 6.0
+        max_request_timeout: 10.0
+        pool_connections: 10
+        retries: 0

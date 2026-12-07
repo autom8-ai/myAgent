@@ -1,0 +1,16 @@
+target-version = "py313"
+line-length = 120
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S", "BLE", "RET", "SIM"]
+
+[lint.per-file-ignores]
+# Tests use bare asserts and fixture literals (S107: literal default tokens in helpers).
+"**/tests/**" = ["S101", "S105", "S106", "S107"]
+# The code runner is the sandbox boundary: it deliberately uses /tmp and /dev/shm (wiped between runs),
+# spawns the child interpreter with fixed arguments, binds 0.0.0.0 inside its container, and smoke.py
+# calls its HTTP API.
+"services/code-runner/**" = ["S104", "S108", "S310", "S603"]
+
+[format]
+quote-style = "single"
